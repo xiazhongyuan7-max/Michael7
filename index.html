@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>马奈：撕裂古典的现代之父 | 艺术史交互数字展</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* <!-- Chosen Palette: Parisian Gallery (Warm Neutrals, Charcoal, Muted Gold, Slate Blue) -->
+        <!-- Application Structure Plan: 
+             The SPA is structured as a "Digital Curatorial Experience" designed for modern content creators. 
+             1. Hero/Intro: Hooks the user with his core identity.
+             2. Era & Context (Grid): Establishes the 'Why' - causality behind his rebellion.
+             3. Artistic Evolution (Interactive Tabs): Breaks down his timeline functionally.
+             4. Masterpiece Gallery (Interactive Split View): Core requirement. Allows deep-dive into specific works without overwhelming the main scroll. Uses typographic CSS "frames" to comply with "no raster images/svg" while maintaining aesthetic.
+             5. The "Revolution" (Data Viz): Uses Chart.js Radar chart to quantify his stylistic break from Classical art, providing a clear visual for video explanation.
+             6. Impressionism Relationship (CSS Venn): Clarifies his distinct position visually.
+             7. Personality (Cards): Adds human interest for storytelling.
+             8. Conclusion (Highlight): Ready-to-use script block for video outro.
+             This structure transforms a linear academic paper into a modular, explorable storyboard perfect for a creator planning a video series. 
+        -->
+        <!-- Visualization & Content Choices: 
+             - Radar Chart (Chart.js): Goal: Compare Styles. Method: Maps Classical vs. Manet vs. Impressionism across 5 dimensions (Flatness, Brushwork, etc.). Justification: Instantly shows *how* he broke the rules visually.
+             - CSS Typography "Paintings": Goal: Represent artworks without rasters/SVGs. Method: HTML/CSS flexbox frames with core color palettes of the actual paintings. Justification: Adheres strictly to constraints while preserving a curated gallery feel.
+             - Interactive Split-View Gallery: Goal: Detail 5 masterworks. Method: Vanilla JS click-to-reveal. Justification: Prevents text fatigue, allows focused reading per artwork.
+             - CSS Venn Diagram: Goal: Explain his relationship to Impressionists. Method: Overlapping div circles. Justification: Simple, effective relational model without SVG.
+        -->
+        <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+        */
+
+        body {
+            font-family: 'Noto Serif SC', serif;
+            background-color: #F9F9F6; /* Warm off-white */
+            color: #2C2C2A; /* Deep charcoal */
+            overflow-x: hidden;
+        }
+        
+        /* 隐藏滚动条但保持可滚动 */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #F9F9F6; }
+        ::-webkit-scrollbar-thumb { background: #C4A47C; border-radius: 3px; }
+
+        .gold-accent { color: #C4A47C; }
+        .bg-gold-accent { background-color: #C4A47C; }
+        .border-gold-accent { border-color: #C4A47C; }
+        
+        .blue-accent { color: #5A6B7C; }
+        .bg-blue-accent { background-color: #5A6B7C; }
+
+        /* Chart Container Mandatory Styling */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px; /* Constrain max width for readability */
+            margin-left: auto;
+            margin-right: auto;
+            height: 40vh; /* Responsive base height */
+            min-height: 300px;
+            max-height: 450px; /* Prevent vertical overflow */
+        }
+
+        /* Video Script Highlight Block */
+        .video-script {
+            border-left: 4px solid #C4A47C;
+            background: linear-gradient(to right, rgba(196, 164, 124, 0.1), transparent);
+            padding: 1rem;
+            margin: 1rem 0;
+            border-radius: 0 8px 8px 0;
+            position: relative;
+        }
+        .video-script::before {
+            content: '🎥 自媒体文案提取';
+            position: absolute;
+            top: -12px;
+            left: 10px;
+            background: #C4A47C;
+            color: white;
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-weight: bold;
+            font-family: sans-serif;
+        }
+
+        /* Abstract CSS "Frames" for paintings */
+        .art-frame {
+            border: 12px solid #333;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), inset 0 0 10px rgba(0,0,0,0.5);
+            background: #e0dcd3;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 2rem;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .art-frame::before {
+            content: '';
+            position: absolute;
+            top: 4px; left: 4px; right: 4px; bottom: 4px;
+            border: 2px solid #C4A47C; /* Inner gold frame */
+            pointer-events: none;
+        }
+        .art-frame:hover { transform: scale(1.02); }
+        .art-frame.active { border-color: #C4A47C; }
+
+        /* Painting specific abstract backgrounds */
+        .bg-lunch { background: linear-gradient(135deg, #4A5D23 40%, #D4C4A8 40%, #D4C4A8 60%, #1A2421 60%); } /* Green/Skin/Dark */
+        .bg-olympia { background: linear-gradient(to bottom, #2C2C2A 30%, #EAE6D7 30%, #EAE6D7 70%, #8C2128 70%); } /* Dark/White/Red */
+        .bg-fifer { background: linear-gradient(to right, #8C929A 50%, #7A7F87 50%); border-radius: 0; } /* Flat grey, red/black accents inside via text */
+        .bg-bar { background: radial-gradient(circle at center, #D4C4A8, #1A2421 80%); } /* Glow of the bar */
+        .bg-railway { background: linear-gradient(to bottom, #D9E1E8 50%, #4A5D23 50%); } /* Steam/Iron/Dress */
+
+        .tab-btn { border-bottom: 2px solid transparent; transition: all 0.2s; }
+        .tab-btn.active { border-bottom: 2px solid #C4A47C; color: #C4A47C; font-weight: bold; }
+    </style>
+</head>
+<body class="antialiased selection:bg-[#C4A47C] selection:text-white">
+
+    <!-- Navigation -->
+    <nav class="fixed w-full bg-[#F9F9F6]/90 backdrop-blur-md z-50 border-b border-gray-200">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="text-xl font-black tracking-widest text-[#2C2C2A]">MANET<span class="gold-accent">.</span></div>
+                <div class="hidden md:flex space-x-8 text-sm font-medium">
+                    <a href="#context" class="hover:text-[#C4A47C] transition-colors">时代背景</a>
+                    <a href="#stages" class="hover:text-[#C4A47C] transition-colors">艺术轨迹</a>
+                    <a href="#masterpieces" class="hover:text-[#C4A47C] transition-colors">深度解析</a>
+                    <a href="#revolution" class="hover:text-[#C4A47C] transition-colors">视觉革命</a>
+                    <a href="#impressionism" class="hover:text-[#C4A47C] transition-colors">印象派</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <header class="pt-32 pb-20 px-4 text-center max-w-4xl mx-auto">
+        <p class="text-sm tracking-[0.3em] gold-accent mb-4 uppercase">Édouard Manet (1832 - 1883)</p>
+        <h1 class="text-5xl md:text-7xl font-black mb-6 leading-tight">
+            古典的终结者，<br>现代艺术的<span class="gold-accent">引路人</span>。
+        </h1>
+        <p class="text-lg md:text-xl text-gray-600 mb-10 leading-relaxed">
+            他出身巴黎顶级权贵，却选择了一条被万人唾骂的艺术绝路。他不是印象派，却被印象派尊为“老大哥”。本交互指南将为你系统拆解：马奈到底改变了什么？
+        </p>
+        <div class="video-script text-left mx-auto max-w-2xl text-base text-gray-800">
+            “如果说古典艺术是一扇带你穿越到神话和历史的‘窗户’，那么马奈，就是那个一拳把窗户玻璃砸碎，指着地上的玻璃碴对你说：‘看，这就是画，这就是现实！’的人。今天，我们来聊聊现代艺术之父——爱德华·马奈。”
+        </div>
+    </header>
+
+    <!-- Section 1: 时代与人生 -->
+    <section id="context" class="py-20 bg-white">
+        <div class="max-w-6xl mx-auto px-4">
+            <div class="mb-12 text-center">
+                <h2 class="text-3xl font-bold mb-4">一、 为什么要造反？生逢巨变的时代</h2>
+                <p class="text-gray-600 max-w-2xl mx-auto">本模块带你了解马奈所处的19世纪中叶的巴黎。理解他的叛逆，必须先理解当时的“社会成规”与“技术冲击”。</p>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <!-- Card 1 -->
+                <div class="p-8 border border-gray-100 shadow-lg rounded-xl hover:shadow-xl transition-shadow bg-[#F9F9F6]">
+                    <div class="text-4xl mb-4">🏛️</div>
+                    <h3 class="text-xl font-bold mb-3">体制的高墙：沙龙与学院派</h3>
+                    <p class="text-gray-600 text-sm mb-4 leading-relaxed">当时的法国艺术由皇家美术学院垄断。标准极度僵化：必须画神话、宗教或历史大题材；画法必须细腻平滑（像剥了壳的鸡蛋），不能有笔触；透视必须严谨。</p>
+                    <div class="text-xs bg-gray-200 p-2 rounded">【因果】因为沙龙是艺术家成名赚钱的唯一合法途径，所以挑战沙龙等于自毁前程。</div>
+                </div>
+                <!-- Card 2 -->
+                <div class="p-8 border border-gray-100 shadow-lg rounded-xl hover:shadow-xl transition-shadow bg-[#F9F9F6]">
+                    <div class="text-4xl mb-4">📸</div>
+                    <h3 class="text-xl font-bold mb-3">技术的降维打击：摄影术诞生</h3>
+                    <p class="text-gray-600 text-sm mb-4 leading-relaxed">1839年摄影术正式诞生。如果绘画的目的只是为了“画得像”，那画家永远比不过照相机。艺术面临着生死存亡的意义危机。</p>
+                    <div class="text-xs bg-gray-200 p-2 rounded">【因果】因为机器接管了“再现现实”的功能，所以马奈意识到，绘画必须去寻找属于自己独有的语言（色彩、笔触、平面感）。</div>
+                </div>
+                <!-- Card 3 -->
+                <div class="p-8 border border-gray-100 shadow-lg rounded-xl hover:shadow-xl transition-shadow bg-[#F9F9F6]">
+                    <div class="text-4xl mb-4">🎩</div>
+                    <h3 class="text-xl font-bold mb-3">阔少爷的底气：资产阶级漫游者</h3>
+                    <p class="text-gray-600 text-sm mb-4 leading-relaxed">马奈出生于极其富有的高官家庭。他是一位典型的巴黎“漫游者”（Flâneur），穿着考究，出入咖啡馆，冷眼旁观巴黎大改造（奥斯曼工程）带来的现代城市光景。</p>
+                    <div class="text-xs bg-gray-200 p-2 rounded">【因果】因为他有钱且阶级地位高，所以他不需要迎合买家，敢于画那些下层社会的真实与现代都市的疏离。</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 2: 艺术轨迹 -->
+    <section id="stages" class="py-20 bg-[#2C2C2A] text-white">
+        <div class="max-w-6xl mx-auto px-4">
+            <div class="mb-12 text-center">
+                <h2 class="text-3xl font-bold mb-4 text-[#F9F9F6]">二、 艺术发展轨迹：从学徒到宗师</h2>
+                <p class="text-gray-400 max-w-2xl mx-auto">马奈并非一开始就是革命者。点击下方标签，查看他在不同生命阶段的风格演变与核心诉求。</p>
+            </div>
+
+            <div class="flex justify-center space-x-4 md:space-x-12 mb-10 overflow-x-auto">
+                <button onclick="switchStage('early')" class="tab-btn active text-lg pb-2 whitespace-nowrap" id="btn-early">1. 早期 (1850-1860)</button>
+                <button onclick="switchStage('transition')" class="tab-btn text-lg pb-2 whitespace-nowrap text-gray-400" id="btn-transition">2. 转折期 (1861-1869)</button>
+                <button onclick="switchStage('mature')" class="tab-btn text-lg pb-2 whitespace-nowrap text-gray-400" id="btn-mature">3. 成熟期 (1870-1879)</button>
+                <button onclick="switchStage('late')" class="tab-btn text-lg pb-2 whitespace-nowrap text-gray-400" id="btn-late">4. 晚期 (1880-1883)</button>
+            </div>
+
+            <div class="bg-[#F9F9F6] text-[#2C2C2A] p-8 md:p-12 rounded-2xl min-h-[300px]" id="stage-content">
+                <!-- JS dynamically injects content here -->
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 3: 代表作解析 -->
+    <section id="masterpieces" class="py-20 bg-white">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="mb-12">
+                <h2 class="text-3xl font-bold mb-4 text-center">三、 核心名作深度拆解</h2>
+                <p class="text-gray-600 max-w-2xl mx-auto text-center">这是视频文案的素材宝库。我们精选了马奈最具代表性的5件作品，剖析它们的视觉语言、社会争议以及艺术史地位。点击左侧“画框”进行切换。</p>
+            </div>
+
+            <div class="flex flex-col lg:flex-row gap-8 lg:gap-12">
+                <!-- Gallery Selection (Left) -->
+                <div class="lg:w-1/3 grid grid-cols-2 lg:grid-cols-1 gap-4">
+                    <div class="art-frame bg-lunch active" id="frame-lunch" onclick="showMasterpiece('lunch')">
+                        <span class="text-white font-bold drop-shadow-md bg-black/50 px-3 py-1 text-sm md:text-base">草地上的午餐<br><span class="text-xs font-normal">1863</span></span>
+                    </div>
+                    <div class="art-frame bg-olympia" id="frame-olympia" onclick="showMasterpiece('olympia')">
+                        <span class="text-white font-bold drop-shadow-md bg-black/50 px-3 py-1 text-sm md:text-base">奥林匹亚<br><span class="text-xs font-normal">1863</span></span>
+                    </div>
+                    <div class="art-frame bg-fifer" id="frame-fifer" onclick="showMasterpiece('fifer')">
+                        <span class="text-white font-bold drop-shadow-md bg-black/50 px-3 py-1 text-sm md:text-base text-red-600">吹笛少年<br><span class="text-xs font-normal text-black">1866</span></span>
+                    </div>
+                    <div class="art-frame bg-railway" id="frame-railway" onclick="showMasterpiece('railway')">
+                        <span class="text-white font-bold drop-shadow-md bg-black/50 px-3 py-1 text-sm md:text-base">铁路<br><span class="text-xs font-normal">1873</span></span>
+                    </div>
+                    <div class="art-frame bg-bar" id="frame-bar" onclick="showMasterpiece('bar')">
+                        <span class="text-white font-bold drop-shadow-md bg-black/50 px-3 py-1 text-sm md:text-base">女神游乐厅的吧台<br><span class="text-xs font-normal">1882</span></span>
+                    </div>
+                </div>
+
+                <!-- Detail View (Right) -->
+                <div class="lg:w-2/3 bg-[#F9F9F6] p-8 md:p-10 rounded-xl border border-[#C4A47C]/30 shadow-md relative" id="masterpiece-detail">
+                    <!-- Default loaded content for "Lunch on the Grass" -->
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 4: 革命性 (Data Visualization) -->
+    <section id="revolution" class="py-20 bg-[#2C2C2A] text-white">
+        <div class="max-w-6xl mx-auto px-4">
+            <div class="mb-16 text-center">
+                <h2 class="text-3xl font-bold mb-4 text-white">四、 数据化解析：他的“革命性”到底在哪？</h2>
+                <p class="text-gray-400 max-w-2xl mx-auto">不要泛泛而谈“他很现代”。我们通过艺术评价维度的雷达图，直观对比【古典学院派】、【马奈】与后来的【印象派】的底层逻辑差异。</p>
+            </div>
+
+            <div class="flex flex-col md:flex-row items-center gap-12">
+                <!-- Radar Chart Container -->
+                <div class="w-full md:w-1/2 p-4 bg-[#F9F9F6] rounded-xl">
+                    <div class="chart-container">
+                        <canvas id="styleRadarChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- Explanation -->
+                <div class="w-full md:w-1/2 space-y-6">
+                    <h3 class="text-2xl font-bold text-[#C4A47C]">与古典的彻底断裂体现在：</h3>
+                    
+                    <div class="border-l-2 border-gray-600 pl-4">
+                        <h4 class="font-bold text-lg mb-1">1. 抛弃三维幻觉，承认平面的本质</h4>
+                        <p class="text-sm text-gray-300">他不追求用透视法在画布上挖一个“深远的洞”。他用平涂的色块，让人物像扑克牌一样贴在画面上。他大声宣告：画，首先是一块涂满颜色的平面画布。</p>
+                    </div>
+                    
+                    <div class="border-l-2 border-gray-600 pl-4">
+                        <h4 class="font-bold text-lg mb-1">2. 取消中间调子，高对比度直接碰撞</h4>
+                        <p class="text-sm text-gray-300">古典画法依赖“明暗渐变”（Sfocato）来塑造立体感。马奈受日本浮世绘和西班牙绘画影响，直接把高光和暗部拼在一起，取消了繁琐的灰色过渡期。</p>
+                    </div>
+
+                    <div class="border-l-2 border-gray-600 pl-4">
+                        <h4 class="font-bold text-lg mb-1">3. 画笔的物质性（可见的笔触）</h4>
+                        <p class="text-sm text-gray-300">古典绘画要把笔触藏起来（“舔平”），而马奈故意留下粗犷的、充满生命力的笔触，让观众看到“人”作画的痕迹。</p>
+                    </div>
+
+                    <div class="video-script text-white border-white bg-white/10 mt-6">
+                        “马奈最牛的地方在于，他不仅画了‘现代的生活’，他发明了‘现代的画法’。摄影机能拍出现实，但拍不出颜料在画布上呼吸的质感。”
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 5: 与印象派的关系 -->
+    <section id="impressionism" class="py-20 bg-white">
+        <div class="max-w-6xl mx-auto px-4 text-center">
+            <h2 class="text-3xl font-bold mb-4">五、 他是印象派吗？（理清关系）</h2>
+            <p class="text-gray-600 max-w-2xl mx-auto mb-12">很多人把他和莫奈搞混。简而言之：他是印象派的精神领袖和“老大哥”，但他<span class="font-bold text-red-600">从未</span>参加过任何一次印象派画展。</p>
+
+            <!-- CSS Relational Diagram -->
+            <div class="relative w-full max-w-3xl mx-auto h-[400px] flex items-center justify-center font-serif text-sm md:text-base">
+                
+                <!-- Manet Circle -->
+                <div class="absolute left-0 md:left-12 w-[280px] h-[280px] md:w-[350px] md:h-[350px] rounded-full border-4 border-[#5A6B7C] bg-[#5A6B7C]/10 flex flex-col justify-center pl-10 pr-20 transition-transform hover:scale-105 z-10">
+                    <h3 class="font-bold text-xl text-[#5A6B7C] mb-2">马奈 (独立反叛者)</h3>
+                    <ul class="text-left space-y-2 list-disc ml-4 text-gray-700">
+                        <li>渴望在官方沙龙中获得认可（“我要从内部攻破它”）</li>
+                        <li>坚持在画室里作画，注重构图的经典原型</li>
+                        <li>偏爱人物画、都市生活、社交场</li>
+                        <li>大量使用黑色（印象派大忌）</li>
+                    </ul>
+                </div>
+
+                <!-- Impressionism Circle -->
+                <div class="absolute right-0 md:right-12 w-[280px] h-[280px] md:w-[350px] md:h-[350px] rounded-full border-4 border-[#C4A47C] bg-[#C4A47C]/10 flex flex-col justify-center pl-20 pr-10 transition-transform hover:scale-105 z-0">
+                    <h3 class="font-bold text-xl text-[#C4A47C] mb-2 text-right">印象派 (莫奈、雷诺阿等)</h3>
+                    <ul class="text-left space-y-2 list-disc ml-4 text-gray-700">
+                        <li>抛弃官方沙龙，自己办独立画展</li>
+                        <li>强调户外写生（外光派），追逐转瞬即逝的光影</li>
+                        <li>偏爱风景画、自然光</li>
+                        <li>排斥黑色，用补色代替暗部</li>
+                    </ul>
+                </div>
+
+                <!-- Intersection (Mental mapping via absolute positioning text) -->
+                <div class="absolute z-20 bg-white/90 p-4 rounded-xl shadow-lg border border-gray-200 backdrop-blur max-w-[200px] text-center">
+                    <h4 class="font-bold text-gray-800 mb-1">交集与影响</h4>
+                    <p class="text-xs text-gray-600">马奈为他们挡了古典派的子弹；后期马奈受莫奈影响，色彩变亮，也尝试了户外写生。</p>
+                </div>
+            </div>
+            
+            <div class="mt-8 text-xs bg-gray-100 p-4 inline-block rounded text-gray-600">
+                【记忆口诀】 莫奈（Monet）画风景，马奈（Manet）画人物；莫奈在室外，马奈在室内。
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 6: 人物性格 -->
+    <section id="personality" class="py-20 bg-[#F9F9F6]">
+        <div class="max-w-6xl mx-auto px-4">
+            <h2 class="text-3xl font-bold mb-12 text-center">六、 优雅的刺客：马奈的AB面</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="bg-white p-6 border-t-4 border-[#C4A47C] shadow-sm hover:shadow-md transition">
+                    <h3 class="font-bold text-lg mb-2">🍷 极致的巴黎体面人</h3>
+                    <p class="text-gray-600 text-sm">他不是蓬头垢面的狂人。他每天穿戴极其考究（高顶礼帽、浅色手套），像个优雅的政客。德加曾嫉妒地说：“他就算穿粗布衣服也像个伯爵。”这种外表的优雅，与他画面的叛逆形成了极大的反差感。</p>
+                </div>
+                <div class="bg-white p-6 border-t-4 border-[#5A6B7C] shadow-sm hover:shadow-md transition">
+                    <h3 class="font-bold text-lg mb-2">🥺 一心渴望官方认证</h3>
+                    <p class="text-gray-600 text-sm">与其他印象派彻底与沙龙决裂不同，马奈一辈子都在向官方沙龙投稿。被骂了他会极其痛苦，甚至躲到西班牙去。他是一个“极其渴望得到主流认可的叛逆者”，这让他的性格充满了真实的悲剧感。</p>
+                </div>
+                <div class="bg-white p-6 border-t-4 border-[#2C2C2A] shadow-sm hover:shadow-md transition">
+                    <h3 class="font-bold text-lg mb-2">⚔️ 拔剑决斗的硬汉</h3>
+                    <p class="text-gray-600 text-sm">1870年，著名评论家杜兰蒂写文章批评他，马奈在咖啡馆看到后，直接走上去扇了对方一巴掌，并要求真刀真枪决斗（用剑）。两人决斗中杜兰蒂受伤。搞笑的是，决斗完两人又成了好朋友。这就是马奈的暴脾气与真性情。</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 7: 总结 (Video Outro) -->
+    <section class="py-24 bg-[#2C2C2A] text-center px-4">
+        <div class="max-w-3xl mx-auto">
+            <h2 class="text-3xl font-bold text-white mb-8">七、 视频结尾：如何升华马奈？</h2>
+            <div class="bg-[#F9F9F6] p-8 md:p-12 rounded-2xl shadow-2xl text-left border-l-8 border-[#C4A47C]">
+                <p class="text-xl font-bold text-[#2C2C2A] mb-4">【高转化/高赞 结尾口播文案】</p>
+                <div class="space-y-4 text-gray-800 text-lg leading-relaxed font-serif">
+                    <p>“马奈晚年因为梅毒，左腿截肢，在51岁的盛年痛苦离世。直到死前一年，他才终于获得了官方颁发的荣誉勋章。”</p>
+                    <p>“纵观他的一生，他其实并不想当什么‘造反派’。他只是太真诚了，真诚到无法闭上眼睛去画那些虚假的古典神话，真诚到必须直视眼前这座飞速现代化的巴黎机器。”</p>
+                    <p class="font-bold text-[#C4A47C]">“如果说古典艺术教我们如何做梦，那么马奈，用他那一抹粗粝的黑色，生生地扒开了梦境，逼着艺术面对真实。他没有创立任何流派，但他用自己一生的粉身碎骨，为所有后来的天才——莫奈、塞尚、梵高，炸开了一道通向现代艺术的大门。”</p>
+                    <p>“记住马奈，那个穿着最体面的西装，画出最锋利现实的巴黎漫游者。关注我，我们下期接着聊。”</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="bg-[#1A1A1A] py-8 text-center text-gray-500 text-sm">
+        <p>Interactive Exhibition Architecture Designed for Art History Storytelling.</p>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // Data for Art Stages
+        const stagesData = {
+            early: {
+                title: "早期：古典的学徒与西班牙风情 (1850-1860)",
+                content: "马奈在学院派名家托马斯·库图尔门下学习了6年，但他极其厌恶那种死板的‘摆拍’。在此期间，他大量游历欧洲，在卢浮宫临摹委拉斯开兹（西班牙大师）和弗兰斯·哈尔斯的作品。<b>【转折点】</b>：他发现西班牙绘画中强烈的明暗对比、对世俗人物（乞丐、歌手）的直接描绘，比意大利文艺复兴的柔美更具力量。这奠定了他大胆用色和关注现实的基调。"
+            },
+            transition: {
+                title: "转折期：丑闻、震惊与声名狼藉 (1861-1869)",
+                content: "这是马奈一生中最轰动的时期。接连抛出《草地上的午餐》（落选者沙龙）和《奥林匹亚》（官方沙龙）。<b>【为什么引发争议？】</b>：他不仅亵渎了古典构图（把神明替换成了巴黎街头的妓女和波西米亚人），更要命的是他的技法——平面化、取消中间过渡调子、留下粗糙的笔触。巴黎的评论界骂他的画‘像没洗干净的脚丫子’。但他因此成为了先锋派（包括后来的印象派）年轻画家们心中的英雄。"
+            },
+            mature: {
+                title: "成熟期：现代都市的冷静观察者 (1870-1879)",
+                content: "普法战争和巴黎公社之后，马奈的题材完全转向了现代巴黎的生活：火车站、咖啡馆、阳台、音乐会。<b>【语言特点】</b>：受莫奈等人的影响，他的调色板变得稍微明亮了一些，也开始尝试在室外作画（如《在船上》）。但他始终保持着一种‘疏离感’（Alienation）。他画中的人物很少有互动，常常茫然地看着画外，精准捕捉了现代城市人群那种‘虽然拥挤，但极度孤独’的心理状态。"
+            },
+            late: {
+                title: "晚期：生命尽头的绚烂与幻灭 (1880-1883)",
+                content: "此时马奈已感染梅毒，身体每况愈下，行动困难。他无法再画大型复杂的构图，转而画了大量绝美的静物画（花卉）和粉笔画（人物肖像）。<b>【天鹅之歌】</b>：即便在极度痛苦中，他依然创作出了他一生中最复杂的杰作《女神游乐厅的吧台》（1882年沙龙展出）。这幅画探讨了视觉、幻觉、现实与虚无。他在病榻上画出的每一朵花，都透着对生命的极度眷恋。"
+            }
+        };
+
+        // Data for Masterpieces
+        const masterpiecesData = {
+            lunch: {
+                title: "草地上的午餐 (Le Déjeuner sur l'herbe)",
+                year: "1863",
+                bg: "背景：1863年落选者沙龙展出，引发巴黎艺术圈十级大地震。",
+                visual: "构图语言：借用了文艺复兴拉斐尔和乔尔乔内的经典构图，却完全消解了立体感。背景的树林像是舞台幕布，水中的女子比例甚至失调（过大），像贴纸一样贴在画面上。",
+                controversy: "争议点：画中两个衣冠楚楚的现代巴黎男子，竟然和一个完全裸体（衣服散落在旁）的普通女子坐在一起！且女子毫不羞涩，直勾勾地盯着观众。这打破了‘只有神话人物才能裸体’的道德遮羞布。",
+                meaning: "艺术史意义：宣告了绘画不再是‘现实的幻觉’。画家可以为了画面的结构需要，牺牲掉透视法和光影逻辑。",
+                disruption: "颠覆了什么：颠覆了古典透视学和资产阶级的虚伪道德观。这幅画不是在画一个故事，而是在画‘绘画本身’。"
+            },
+            olympia: {
+                title: "奥林匹亚 (Olympia)",
+                year: "1863",
+                bg: "背景：借用了提香《乌尔比诺的维纳斯》的构图，在1865年沙龙展出，险些被愤怒的观众用雨伞戳破画布。",
+                visual: "构图语言：身体被极其平坦的光线照亮，没有任何阴影过渡，边缘生硬。左手像一个夹子一样捂着私处，毫无挑逗，只有冷漠的交易感。",
+                controversy: "争议点：名字‘奥林匹亚’在当时是巴黎高级妓女的代名词。她脖子上的丝带、脚上的一只拖鞋、床尾炸毛的黑猫（古典画里是忠诚的狗），处处暗示着世俗的肉欲。最可怕的是她的眼神：冷酷、傲慢、充满估价感，她在打量观众（作为潜在嫖客）。",
+                meaning: "艺术史意义：反叛了男性凝视下理想化的女性裸体。将其变成了具有主动权的、具有攻击性的现代社会主体。",
+                disruption: "颠覆了什么：打破了‘维纳斯神话’的完美滤镜，将最赤裸的社会交易和阶级压迫甩在了上流社会的脸上。"
+            },
+            fifer: {
+                title: "吹笛少年 (The Fifer)",
+                year: "1866",
+                bg: "背景：马奈深受委拉斯开兹画风和刚传入欧洲的日本浮世绘版画的影响。",
+                visual: "构图语言：没有任何背景空间指示（没有地板与墙壁的交界线），男孩完全悬浮在一个灰色调的抽象空间里。大面积的色块平涂（黑色的衣服、红色的裤子），几乎没有阴影。",
+                controversy: "争议点：被沙龙评委嘲笑为‘裁缝铺门口的扑克牌’，认为他根本不懂油画技法，像在画廉价的版画。",
+                meaning: "艺术史意义：极简主义的先驱。首次在西方油画中如此决绝地消灭深度（三维空间），预示了20世纪平面设计的到来。",
+                disruption: "颠覆了什么：颠覆了‘画要有景深’的三维立体错觉铁律。"
+            },
+            railway: {
+                title: "铁路 (The Railway / Gare Saint-Lazare)",
+                year: "1873",
+                bg: "背景：巴黎圣拉扎尔火车站旁边，现代工业文明正在改变城市面貌。",
+                visual: "构图语言：黑色的铁栏杆硬生生地切断了画面，形成一种阻隔感。年轻女子抬头看着观众，小女孩背对观众看着蒸汽。背景的火车站完全被蒸汽遮挡。",
+                controversy: "争议点：画面的中心（铁路和火车）被白烟遮住了！且构图极度‘偶然’，像是随意按下的快门，人物表情茫然，毫无叙事性。",
+                meaning: "艺术史意义：精准捕捉了现代都市生活中的‘疏离感’（Alienation）与‘瞬间性’。这种阻隔的构图深刻影响了现代主义摄影和电影。",
+                disruption: "颠覆了什么：颠覆了‘画必须讲一个完整故事’的传统。它只提供一个截面，悬念留给观众。"
+            },
+            bar: {
+                title: "女神游乐厅的吧台 (A Bar at the Folies-Bergère)",
+                year: "1882",
+                bg: "背景：马奈的绝笔之作。描绘了巴黎最繁华的夜总会。",
+                visual: "构图语言：整个背景是一面巨大的镜子。静物画（酒瓶、橘子）极其精湛。女招待神情忧郁疲惫。最大的谜团：镜子里的镜像在透视上是完全错误的（女招待的背影和那个戴高帽的男人位置不对）。",
+                controversy: "争议点：透视错误引发了百年的争论。但这绝非马奈画错了，而是他故意为之。",
+                meaning: "艺术史意义：这是对‘看与被看’的终极探讨。观众站在了画中那个男客人的位置（购买者），而女招待的本体和镜像展现了现代人的‘双重性’——光鲜的商品化外表与内心真实的疲惫空虚。",
+                disruption: "颠覆了什么：颠覆了文艺复兴以来‘单点透视’的绝对统治，引入了视觉的心理错觉与空间的多重性（启发了后来的立体主义）。"
+            }
+        };
+
+        // DOM Elements
+        const stageContent = document.getElementById('stage-content');
+        const detailContainer = document.getElementById('masterpiece-detail');
+
+        // Functions
+        function switchStage(stage) {
+            // Update buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active', 'text-[#C4A47C]', 'font-bold');
+                btn.classList.add('text-gray-400');
+            });
+            document.getElementById(`btn-${stage}`).classList.add('active', 'text-[#C4A47C]', 'font-bold');
+            document.getElementById(`btn-${stage}`).classList.remove('text-gray-400');
+
+            // Update content with fade effect
+            stageContent.style.opacity = 0;
+            setTimeout(() => {
+                stageContent.innerHTML = `
+                    <h3 class="text-2xl font-bold mb-4">${stagesData[stage].title}</h3>
+                    <p class="text-gray-700 leading-relaxed text-lg">${stagesData[stage].content}</p>
+                `;
+                stageContent.style.opacity = 1;
+            }, 200);
+        }
+
+        function showMasterpiece(id) {
+            // Update frames
+            document.querySelectorAll('.art-frame').forEach(frame => {
+                frame.classList.remove('active');
+            });
+            document.getElementById(`frame-${id}`).classList.add('active');
+
+            const data = masterpiecesData[id];
+            detailContainer.innerHTML = `
+                <div class="absolute top-0 right-0 bg-[#C4A47C] text-white px-4 py-1 font-bold rounded-tr-xl rounded-bl-xl">${data.year}</div>
+                <h3 class="text-3xl font-black mb-6 border-b-2 border-gray-200 pb-2">${data.title}</h3>
+                <div class="space-y-4">
+                    <p class="text-gray-800"><strong>【创作背景】</strong><br> ${data.bg}</p>
+                    <p class="text-gray-800"><strong>【构图与视觉语言】</strong><br> ${data.visual}</p>
+                    <p class="text-red-700 bg-red-50 p-3 border-l-4 border-red-500 rounded"><strong>【为何引发争议？】</strong><br> ${data.controversy}</p>
+                    <p class="text-gray-800"><strong>【艺术史意义】</strong><br> ${data.meaning}</p>
+                    <div class="video-script mt-4">
+                        <strong>【一句话颠覆】</strong>：${data.disruption}
+                    </div>
+                </div>
+            `;
+        }
+
+        // Initialize First Content
+        switchStage('early');
+        showMasterpiece('lunch');
+
+        // Chart.js Radar Chart Logic
+        document.addEventListener('DOMContentLoaded', function() {
+            const ctx = document.getElementById('styleRadarChart').getContext('2d');
+            
+            // Set global font
+            Chart.defaults.font.family = "'Noto Serif SC', serif";
+            Chart.defaults.color = '#2C2C2A';
+
+            new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: [
+                        ['二维平面化程度', '(放弃透视错觉)'], 
+                        ['笔触可见度', '(狂放不羁)'], 
+                        ['题材现代性', '(画当下的人)'], 
+                        ['色彩对比度', '(取消中间灰调)'], 
+                        ['透视严谨度', '(遵循数学透视)']
+                    ],
+                    datasets: [
+                        {
+                            label: '古典学院派 (19世纪中期)',
+                            data: [1, 1, 1, 3, 5],
+                            backgroundColor: 'rgba(90, 107, 124, 0.2)', // Blue tint
+                            borderColor: 'rgba(90, 107, 124, 1)',
+                            pointBackgroundColor: 'rgba(90, 107, 124, 1)',
+                            borderWidth: 2,
+                        },
+                        {
+                            label: '爱德华·马奈',
+                            data: [4, 4, 5, 5, 2],
+                            backgroundColor: 'rgba(196, 164, 124, 0.4)', // Gold tint
+                            borderColor: 'rgba(196, 164, 124, 1)',
+                            pointBackgroundColor: 'rgba(196, 164, 124, 1)',
+                            borderWidth: 3,
+                        },
+                        {
+                            label: '成熟期印象派 (如莫奈)',
+                            data: [3, 5, 4, 4, 1],
+                            backgroundColor: 'rgba(44, 44, 42, 0.1)', // Charcoal tint
+                            borderColor: 'rgba(44, 44, 42, 0.5)',
+                            borderDash: [5, 5],
+                            pointBackgroundColor: 'rgba(44, 44, 42, 0.5)',
+                            borderWidth: 2,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false, /* Critical for fitting container */
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { padding: 20, font: { size: 12 } }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(44, 44, 42, 0.9)',
+                            titleFont: { size: 14, family: "'Noto Serif SC', serif" },
+                            bodyFont: { size: 13, family: "'Noto Serif SC', serif" },
+                            padding: 10,
+                            callbacks: {
+                                title: function(context) {
+                                    return context[0].label.replace(/,/g, ' '); // Remove comma from array labels
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        r: {
+                            angleLines: { color: 'rgba(0, 0, 0, 0.1)' },
+                            grid: { color: 'rgba(0, 0, 0, 0.1)' },
+                            pointLabels: {
+                                font: { size: 12, weight: 'bold' },
+                                color: '#2C2C2A'
+                            },
+                            ticks: { display: false, min: 0, max: 5 } // Hide numbers, keep scale 0-5
+                        }
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
